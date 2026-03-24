@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>食事AI栄養診断 💍</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    min-height: 100vh;
+    background: #0f0c1a;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(192,132,252,0.15) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(99,102,241,0.12) 0%, transparent 60%);
+    font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    color: #fff;
+    padding: 32px 16px 80px;
+  }
+  .container { max-width: 440px; margin: 0 auto; }
+
+  .header { text-align: center; margin-bottom: 32px; }
+  .header .emoji { font-size: 40px; display: block; margin-bottom: 10px; }
+  .header h1 { font-size: 22px; font-weight: 800; letter-spacing: 1px; margin-bottom: 6px; }
+  .header p { color: rgba(255,255,255,0.35); font-size: 11px; letter-spacing: 1px; }
+
+  /* API Key */
+  .api-section {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(192,132,252,0.3);
+    border-radius: 18px; padding: 16px 18px; margin-bottom: 16px;
+  }
+  .api-section label { font-size: 11px; color: #c084fc; letter-spacing: 2px; display: block; margin-bottom: 8px; }
+  .api-section input {
+    width: 100%; padding: 12px 14px;
+    background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; color: #fff; font-size: 13px;
+    outline: none; font-family: monospace; -webkit-appearance: none;
+  }
+  .api-section input:focus { border-color: rgba(192,132,252,0.6); }
+  .api-hint { font-size: 10px; color: rgba(255,255,255,0.25); margin-top: 8px; line-height: 1.6; }
+  .api-hint a { color: #a78bfa; text-decoration: none; }
+
+  /* Upload */
+  .upload-area {
+    border: 2px dashed rgba(192,132,252,0.4);
+    border-radius: 22px; padding: 48px 20px;
+    text-align: center; background: rgba(192,132,252,0.04);
+    cursor: pointer; transition: all 0.2s; margin-bottom: 14px;
+  }
+  .upload-area:active { background: rgba(192,132,252,0.1); }
+  .upload-icon { font-size: 54px; display: block; margin-bottom: 14px; }
+  .upload-area p { color: rgba(255,255,255,0.65); font-size: 14px; margin-bottom: 18px; }
+  .btn-select {
+    display: inline-block; padding: 13px 32px;
+    background: linear-gradient(135deg, #c084fc, #818cf8);
+    border: none; border-radius: 14px; color: #fff;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    -webkit-appearance: none;
+  }
+
+  /* Preview */
+  .preview-wrap { position: relative; border-radius: 22px; overflow: hidden; margin-bottom: 14px; display: none; }
+  .preview-wrap img { width: 100%; max-height: 320px; object-fit: cover; display: block; }
+  .btn-change {
+    position: absolute; top: 12px; right: 12px;
+    background: rgba(0,0,0,0.7); border: none; border-radius: 20px;
+    color: #fff; padding: 6px 16px; cursor: pointer; font-size: 13px;
+  }
+
+  .btn-analyze {
+    width: 100%; padding: 16px;
+    background: linear-gradient(135deg, #c084fc, #818cf8);
+    border: none; border-radius: 16px; color: #fff;
+    font-size: 17px; font-weight: 700; cursor: pointer;
+    letter-spacing: 1px; margin-bottom: 16px; display: none;
+    -webkit-appearance: none;
+  }
+  .btn-analyze:disabled { opacity: 0.4; }
+
+  .error-box {
+    background: rgba(248,113,113,0.1); border-radius: 14px;
+    padding: 14px 18px; color: #f87171; font-size: 13px;
+    text-align: center; margin-bottom: 12px; display: none; line-height: 1.6;
+  }
+
+  .loading { text-align: center; padding: 40px; display: none; }
+  .spinner {
+    width: 44px; height: 44px; border: 3px solid rgba(192,132,252,0.2);
+    border-top-color: #c084fc; border-radius: 50%;
+    animation: spin 0.8s linear infinite; margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading p { color: rgba(255,255,255,0.5); font-size: 14px; }
+
+  /* Result */
+  .result { display: none; }
+  .card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 22px; padding: 20px; margin-bottom: 12px;
+  }
+  .card-label { font-size: 11px; letter-spacing: 2px; margin-bottom: 14px; }
+
+  .score-card { display: flex; align-items: center; gap: 20px; }
+  .score-ring-wrap { position: relative; width: 130px; height: 130px; flex-shrink: 0; }
+  .score-ring-wrap svg { transform: rotate(-90deg); }
+  .score-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .score-num { font-size: 36px; font-weight: 800; }
+  .score-label-sm { font-size: 10px; color: rgba(255,255,255,0.4); letter-spacing: 2px; }
+  .dish-sub { color: rgba(255,255,255,0.4); font-size: 11px; letter-spacing: 2px; margin-bottom: 5px; }
+  .dish-name { font-size: 17px; font-weight: 700; margin-bottom: 8px; line-height: 1.4; }
+  .dish-cal { color: rgba(255,255,255,0.4); font-size: 12px; }
+
+  .pfc-row { display: flex; justify-content: space-around; }
+  .pfc-item { text-align: center; }
+  .pfc-val { font-size: 19px; font-weight: 800; }
+  .pfc-key { font-size: 10px; color: rgba(255,255,255,0.35); margin-top: 5px; }
+
+  .point-item {
+    font-size: 13px; color: rgba(255,255,255,0.78);
+    padding-left: 12px; margin-bottom: 10px; line-height: 1.7;
+  }
+
+  .tag {
+    display: inline-block; padding: 5px 13px; border-radius: 20px;
+    font-size: 12px; margin: 3px;
+  }
+  .tag-bad { background: rgba(248,113,113,0.15); border: 1px solid rgba(248,113,113,0.4); color: #f87171; }
+  .tag-good { background: rgba(74,222,128,0.15); border: 1px solid rgba(74,222,128,0.4); color: #4ade80; }
+
+  .btn-reset {
+    width: 100%; padding: 14px; background: transparent;
+    border: 1px solid rgba(255,255,255,0.15); border-radius: 16px;
+    color: rgba(255,255,255,0.4); font-size: 14px; cursor: pointer; margin-top: 4px;
+  }
+  .footer { text-align: center; margin-top: 36px; color: rgba(255,255,255,0.12); font-size: 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <span class="emoji">🌸</span>
+    <h1>食事 AI 栄養診断</h1>
+    <p>結婚式ダイエット専用 · 忖度なし辛口評価</p>
+  </div>
+
+  <!-- API Key -->
+  <div class="api-section">
+    <label>🔑 ANTHROPIC API KEY</label>
+    <input type="password" id="apiKey" placeholder="sk-ant-api03-..." autocomplete="off" />
+    <p class="api-hint">
+      APIキーは <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a> で無料取得できます。入力したキーはこのアプリ内のみで使用され、どこにも保存・送信されません。
+    </p>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+    <span class="upload-icon">📸</span>
+    <p>料理の写真を選択</p>
+    <button class="btn-select" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">
+      📁 写真を選ぶ
+    </button>
+  </div>
+  <input type="file" id="fileInput" accept="image/*" capture="environment" style="display:none" onchange="handleFile(this)">
+
+  <div class="preview-wrap" id="previewWrap">
+    <img id="previewImg" src="" alt="food">
+    <button class="btn-change" onclick="resetAll()">✕ 変更</button>
+  </div>
+
+  <button class="btn-analyze" id="btnAnalyze" onclick="analyze()">✨ 栄養診断する</button>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>AIが解析中です...</p>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="result" id="result">
+    <div class="card">
+      <div class="score-card">
+        <div class="score-ring-wrap">
+          <svg width="130" height="130">
+            <circle cx="65" cy="65" r="50" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="10"/>
+            <circle id="scoreArc" cx="65" cy="65" r="50" fill="none" stroke="#4ade80" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314"
+              style="transition: stroke-dashoffset 1.2s ease;"/>
+          </svg>
+          <div class="score-center">
+            <span class="score-num" id="scoreNum">0</span>
+            <span class="score-label-sm">SCORE</span>
+          </div>
+        </div>
+        <div>
+          <div class="dish-sub">DISH</div>
+          <div class="dish-name" id="dishName">—</div>
+          <div class="dish-cal" id="dishCal">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label" style="color:rgba(255,255,255,0.4)">⚖️ PFC バランス</div>
+      <div class="pfc-row">
+        <div class="pfc-item"><div class="pfc-val" id="pfcP" style="color:#4ade80">—</div><div class="pfc-key">タンパク質</div></div>
+        <div class="pfc-item"><div class="pfc-val" id="pfcF" style="color:#fbbf24">—</div><div class="pfc-key">脂質</div></div>
+        <div class="pfc-item"><div class="pfc-val" id="pfcC" style="color:#60a5fa">—</div><div class="pfc-key">炭水化物</div></div>
+      </div>
+    </div>
+
+    <div class="card" style="border-color:rgba(192,132,252,0.3)">
+      <div class="card-label" style="color:#c084fc">💬 総合コメント</div>
+      <p id="comment" style="font-size:13px; color:rgba(255,255,255,0.8); line-height:1.9"></p>
+    </div>
+
+    <div class="card" style="border-color:rgba(74,222,128,0.25)">
+      <div class="card-label" style="color:#4ade80">✅ 良い点</div>
+      <div id="goodPoints"></div>
+    </div>
+
+    <div class="card" style="border-color:rgba(248,113,113,0.25)">
+      <div class="card-label" style="color:#f87171">⚠️ 改善すべき点</div>
+      <div id="badPoints"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label" style="color:#fbbf24">🔍 不足している栄養素</div>
+      <div id="missingNutrients"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label" style="color:#60a5fa">🥗 追加すべき食材</div>
+      <div id="recommendedFoods"></div>
+    </div>
+
+    <button class="btn-reset" onclick="resetAll()">別の料理を診断する</button>
+  </div>
+
+  <div class="footer">Powered by Claude AI · 💍 Wedding Diet Support</div>
+</div>
+
+<script>
+const SYSTEM_PROMPT = `あなたは健康管理のプロフェッショナルです。料理の写真を解析し、JSONのみ返してください。コードブロック不要。
+
+{
+  "dish_name": "料理名",
+  "score": 75,
+  "calories": "450kcal",
+  "pfc": { "protein": "25g", "fat": "15g", "carbs": "55g" },
+  "good_points": ["良い点1", "良い点2", "良い点3"],
+  "bad_points": ["悪い点1", "悪い点2"],
+  "missing_nutrients": ["栄養素1", "栄養素2", "栄養素3"],
+  "recommended_foods": ["食材1", "食材2", "食材3"],
+  "comment": "辛口・定量的・2〜3文のコメント"
+}
+
+評価基準：忖度なし定量的。結婚式ダイエット中（引き締め目的）の前提。タンパク質・食物繊維・ビタミン・ミネラル重視。塩分・脂質・GI値も考慮。`;
+
+let base64Data = null;
+let mimeType = 'image/jpeg';
+
+function handleFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  mimeType = file.type || 'image/jpeg';
+  const reader = new FileReader();
+  reader.onload = e => {
+    base64Data = e.target.result.split(',')[1];
+    document.getElementById('previewImg').src = e.target.result;
+    document.getElementById('uploadArea').style.display = 'none';
+    document.getElementById('previewWrap').style.display = 'block';
+    document.getElementById('btnAnalyze').style.display = 'block';
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('errorBox').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+function resetAll() {
+  base64Data = null;
+  document.getElementById('uploadArea').style.display = 'block';
+  document.getElementById('previewWrap').style.display = 'none';
+  document.getElementById('btnAnalyze').style.display = 'none';
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('errorBox').style.display = 'none';
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBox');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+async function analyze() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { showError('APIキーを入力してください。'); return; }
+  if (!base64Data) { showError('画像を選択してください。'); return; }
+
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('btnAnalyze').disabled = true;
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('result').style.display = 'none';
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: 'claude-opus-4-5',
+        max_tokens: 1000,
+        system: SYSTEM_PROMPT,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: mimeType, data: base64Data } },
+            { type: 'text', text: 'この料理を評価してください。JSONのみ返してください。' }
+          ]
+        }]
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      showError('APIエラー: ' + (data?.error?.message || 'HTTP ' + res.status));
+      return;
+    }
+
+    const text = (data.content || []).find(b => b.type === 'text')?.text || '';
+    const match = text.match(/\{[\s\S]*\}/);
+    if (!match) { showError('応答の読み取りに失敗しました。もう一度お試しください。'); return; }
+
+    renderResult(JSON.parse(match[0]));
+
+  } catch (e) {
+    showError('通信エラー: ' + e.message);
+  } finally {
+    document.getElementById('btnAnalyze').disabled = false;
+    document.getElementById('loading').style.display = 'none';
+  }
+}
+
+function renderResult(r) {
+  const score = r.score || 0;
+  const color = score >= 80 ? '#4ade80' : score >= 60 ? '#fbbf24' : '#f87171';
+  const circ = 2 * Math.PI * 50;
+  const arc = document.getElementById('scoreArc');
+  arc.setAttribute('stroke', color);
+  setTimeout(() => arc.setAttribute('stroke-dashoffset', circ - (score / 100) * circ), 50);
+  document.getElementById('scoreNum').textContent = score;
+  document.getElementById('scoreNum').style.color = color;
+  document.getElementById('dishName').textContent = r.dish_name || '—';
+  document.getElementById('dishCal').textContent = '推定 ' + (r.calories || '—');
+  document.getElementById('pfcP').textContent = r.pfc?.protein || '—';
+  document.getElementById('pfcF').textContent = r.pfc?.fat || '—';
+  document.getElementById('pfcC').textContent = r.pfc?.carbs || '—';
+  document.getElementById('comment').textContent = r.comment || '';
+
+  const renderPoints = (id, items, borderColor) => {
+    document.getElementById(id).innerHTML = (items || [])
+      .map(p => `<div class="point-item" style="border-left:2px solid ${borderColor}">${p}</div>`)
+      .join('');
+  };
+  renderPoints('goodPoints', r.good_points, 'rgba(74,222,128,0.5)');
+  renderPoints('badPoints', r.bad_points, 'rgba(248,113,113,0.5)');
+
+  const renderTags = (id, items, cls) => {
+    document.getElementById(id).innerHTML = (items || [])
+      .map(t => `<span class="tag ${cls}">${t}</span>`).join('');
+  };
+  renderTags('missingNutrients', r.missing_nutrients, 'tag-bad');
+  renderTags('recommendedFoods', r.recommended_foods, 'tag-good');
+
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('btnAnalyze').style.display = 'none';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
